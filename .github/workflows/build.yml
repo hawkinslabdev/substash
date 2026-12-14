@@ -85,7 +85,7 @@ jobs:
           Image: \`${IMAGE}\` (also tagged \`latest\`)
           Validation: ${SERVER}/${REPO}/actions/runs/${RUN_ID}
 
-          Download the attached \`docker-compose.yml\`, copy \`.env.example\` to \`.env\`, and run \`docker compose up -d\`.
+          Download the attached \`docker-compose.yml\`, set \`STASH_URL\`, \`STASH_API_KEY\`, \`SHARE_SECRET\`, \`PUBLIC_APP_URL\` and \`PUBLIC_APP_ORIGINS\` under \`environment\`, then run \`docker compose up -d\`.
           EOT
           # No usable previous commit on manual runs or a branch's first push
           if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
