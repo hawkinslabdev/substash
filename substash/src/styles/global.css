@@ -212,9 +212,11 @@
     margin-bottom: 8px;
   }
   .feed-item .media-frame {
-    /* Cards carry w-full; without width:auto the 8px margins push the frame
-       16px past the viewport and only the left inset stays visible */
-    width: auto;
+    /* Cards carry w-full; at 100% the 8px margins push the frame
+       16px past the viewport and only the left inset stays visible.
+       Not width:auto: with aspect-ratio, the portrait max-height then caps the
+       width too, so the frame shrinks to the video and the blurred fill vanishes */
+    width: calc(100% - 16px);
     margin-inline: 8px;
     border-radius: var(--radius-card);
     overflow: hidden;
@@ -343,8 +345,9 @@
   font-size: 0.85em;
 }
 .md-body blockquote {
-  border-left: 3px solid var(--color-border);
-  padding-left: 0.75em;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-inner);
+  padding: 0.5em 0.75em;
   color: var(--color-text-muted);
   margin: 0.25em 0;
 }
@@ -380,8 +383,9 @@
   margin-bottom: 0;
 }
 .rich-editor blockquote {
-  border-left: 3px solid var(--color-border);
-  padding-left: 0.75em;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-inner);
+  padding: 0.5em 0.75em;
   color: var(--color-text-muted);
   margin: 0.3em 0;
 }
@@ -770,7 +774,6 @@ img[data-reveal][data-placeholder]:not([data-loaded]) {
     padding-bottom: 0;
     padding-top: var(--header-height);
     padding-left: var(--sidebar-width-desktop);
-    transition: padding-left 250ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   /* Cards become distinct boxed items */
@@ -848,5 +851,15 @@ img[data-reveal][data-placeholder]:not([data-loaded]) {
   [role="button"]:active,
   a:active {
     transform: none;
+  }
+}
+
+/* iOS zooms the page on focus when a field's text is under 16px. Unlayered so it beats text-sm/text-xs */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [contenteditable] {
+    font-size: max(16px, 1em);
   }
 }

@@ -540,6 +540,28 @@ const DEMO_SCENE_CLIPS = [
     duration: 5,
   },
   { name: "friday", title: "Friday", width: 480, height: 360, duration: 6 },
+  // Portrait crops of the clips above, for testing vertical layouts
+  {
+    name: "friday-portrait",
+    title: "Friday, vertical",
+    width: 360,
+    height: 640,
+    duration: 6,
+  },
+  {
+    name: "flower-portrait-2",
+    title: "Mirrored bloom",
+    width: 360,
+    height: 640,
+    duration: 5,
+  },
+  {
+    name: "flower-tall",
+    title: "Bloom in 3:4",
+    width: 480,
+    height: 640,
+    duration: 5,
+  },
 ];
 
 const DEMO_SCENES: SceneFeedItem[] = DEMO_SCENE_CLIPS.map((clip, i) => {
