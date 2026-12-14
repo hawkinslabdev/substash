@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  # Called by build.yml and release.yml so nothing is published untested
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./substash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: substash/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      # Catches what a type check can't: native modules (better-sqlite3, sharp)
+      # that fail to load, env schema errors, a server that won't start
+      - name: Smoke test server boot
+        env:
+          DEMO_MODE: "true"
+          STASH_URL: http://127.0.0.1:1
+          DB_PATH: ${{ runner.temp }}/smoke.db
+          HOST: 127.0.0.1
+          PORT: "9456"
+        run: |
+          node server.mjs &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:9456/ > /dev/null && break
+            sleep 0.5
+          done
+          curl -sf http://127.0.0.1:9456/ > /dev/null || { echo "server failed to boot"; kill $SERVER_PID; exit 1; }
+          kill $SERVER_PID
