@@ -2,6 +2,7 @@
 import { DEMO_MODE } from "astro:env/server";
 import PageShell from "@/components/layout/PageShell.astro";
 import BottomNav from "@/components/layout/BottomNav.astro";
+import DensityToggle from "@/components/ui/DensityToggle.astro";
 import SearchResults from "@/components/search/SearchResults.solid";
 import { db } from "@/lib/db";
 import { settings } from "@/lib/db/schema";
@@ -37,6 +38,7 @@ const pageNameStudios = getSetting("page_name_studios", "Studios");
       </svg>
     </button>
     <h1 class="page-title truncate">{q ? `Results for “${q}”` : "Search"}</h1>
+    <DensityToggle class="ml-auto" />
     </header>
   )}
   <!-- Mobile-only sticky header -->
@@ -48,6 +50,7 @@ const pageNameStudios = getSetting("page_name_studios", "Studios");
         </svg>
       </button>
       <p class="page-title text-sm font-semibold text-[var(--color-accent)] truncate">{subDisplay}</p>
+      <DensityToggle class="ml-auto" />
     </header>
   ) : (
     <header class="lg:hidden header-glass sticky top-0 z-10 px-5 py-4 flex items-center gap-3">
@@ -74,6 +77,7 @@ const pageNameStudios = getSetting("page_name_studios", "Studios");
           />
         </div>
       </form>
+      <DensityToggle />
     </header>
   )}
 

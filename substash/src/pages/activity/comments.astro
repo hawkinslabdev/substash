@@ -73,7 +73,10 @@ function excerpt(html: string, max = 120): string {
             <a href={href} class="flex items-start gap-3 px-4 py-3 hover:bg-[var(--color-surface-2)] transition-colors">
               {thumb ? (
                 <img
-                  src={thumb}
+                  data-reveal
+                  src={`${thumb}&w=24`}
+                  data-full={thumb}
+                  data-placeholder
                   alt=""
                   width="48"
                   height="48"

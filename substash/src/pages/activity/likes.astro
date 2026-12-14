@@ -82,7 +82,10 @@ if (needsFill.length > 0) {
             <a href={href} class="flex items-center gap-3 px-4 py-3 hover:bg-[var(--color-surface-2)] transition-colors">
               {thumb ? (
                 <img
-                  src={thumb}
+                  data-reveal
+                  src={`${thumb}&w=24`}
+                  data-full={thumb}
+                  data-placeholder
                   alt=""
                   width="56"
                   height="56"

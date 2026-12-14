@@ -75,12 +75,40 @@ const pageTitle = title.replaceAll(DEFAULT_APP_NAME, appName);
           if (themeColor) themeColor.setAttribute('content', theme === 'oled' ? '#000000' : '#0d0d0d');
         }
         applyLocalTheme();
+        // Blur-up reveal for img[data-reveal]: bound before <body> parses so no
+        // load event is missed; error counts too so a broken image never stays hidden
+        // img[data-full] first shows a tiny placeholder; once that is on screen
+        // (lazy loading respected) fetch the full image and swap it in decoded
+        function markLoaded(e) {
+          var img = e.target;
+          if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-reveal')) return;
+          var full = img.getAttribute('data-full');
+          if (!full) return img.setAttribute('data-loaded', '');
+          img.removeAttribute('data-full');
+          if (e.type === 'error') {
+            e.stopImmediatePropagation(); // try the full image before BlurHash's fallback
+            return (img.src = full);
+          }
+          var pre = new Image();
+          pre.src = full;
+          pre.decode().catch(function () {}).then(function () {
+            img.src = full; // a failed full load errors here and BlurHash falls back
+          });
+        }
+        document.addEventListener('load', markLoaded, true);
+        document.addEventListener('error', markLoaded, true);
+        document.addEventListener('astro:page-load', function () {
+          document.querySelectorAll('img[data-reveal]:not([data-loaded]):not([data-full])').forEach(function (img) {
+            if (img.complete) img.setAttribute('data-loaded', '');
+          });
+        });
         // ClientRouter morphs <html> on SPA nav, stripping JS-set attrs not in SSR markup
         document.addEventListener('astro:after-swap', applyLocalTheme);
         // Hand scroll restoration to our own code so Astro doesn't race us
         history.scrollRestoration = 'manual';
       })();
     </script>
+    <noscript><style>img[data-reveal] { opacity: 1 !important; filter: none !important; }</style></noscript>
     <script>
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js');

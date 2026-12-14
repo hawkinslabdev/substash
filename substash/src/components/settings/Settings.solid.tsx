@@ -1,4 +1,11 @@
-import { createSignal, createMemo, Show, For } from "solid-js";
+import {
+  createSignal,
+  createMemo,
+  createEffect,
+  onCleanup,
+  Show,
+  For,
+} from "solid-js";
 import { resetShareCache } from "@/lib/utils/share";
 import { showToast } from "@/lib/utils/toast";
 import {
@@ -273,8 +280,10 @@ export default function Settings(props: Props) {
       });
       if (!res.ok) throw new Error(await res.text());
       showToast(`${label} started in Stash.`);
+      return true;
     } catch {
       showToast(`Failed to start ${label.toLowerCase()}.`, undefined, "error");
+      return false;
     } finally {
       setRunningTask(null);
     }
@@ -1010,36 +1019,30 @@ export default function Settings(props: Props) {
               title="Scan library"
               sub="Find new files and metadata changes"
             />
-            <PillButton
-              onClick={() => runTask("scan", "Library scan")}
+            <ConfirmRunButton
+              onConfirm={() => runTask("scan", "Library scan")}
               disabled={runningTask() !== null}
-            >
-              {runningTask() === "scan" ? "Starting…" : "Run"}
-            </PillButton>
+            />
           </Row>
           <Row>
             <RowLabel
               title="Auto-tag"
               sub={`Match ${savedPageNames().performers.toLowerCase()}, ${savedPageNames().studios.toLowerCase()}, and ${savedPageNames().tags.toLowerCase()} from filenames`}
             />
-            <PillButton
-              onClick={() => runTask("autotag", "Auto-tag")}
+            <ConfirmRunButton
+              onConfirm={() => runTask("autotag", "Auto-tag")}
               disabled={runningTask() !== null}
-            >
-              {runningTask() === "autotag" ? "Starting…" : "Run"}
-            </PillButton>
+            />
           </Row>
           <Row>
             <RowLabel
               title="Generate sprites & previews"
               sub="Thumbnails, previews, sprites, phashes"
             />
-            <PillButton
-              onClick={() => runTask("generate", "Generate")}
+            <ConfirmRunButton
+              onConfirm={() => runTask("generate", "Generate")}
               disabled={runningTask() !== null}
-            >
-              {runningTask() === "generate" ? "Starting…" : "Run"}
-            </PillButton>
+            />
           </Row>
         </Section>
       </Show>
@@ -1134,6 +1137,108 @@ function Toggle(props: {
           aria-hidden="true"
           class={`inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.4)] transition-transform duration-200 ${props.checked ? "translate-x-5" : "translate-x-0"}`}
         />
+      </span>
+    </button>
+  );
+}
+
+// Stash tasks load the remote server hard, so Run asks once before firing.
+// The armed tint drains over ARM_MS; when it empties the button disarms.
+const ARM_MS = 4000;
+const DONE_MS = 1400;
+
+function ConfirmRunButton(props: {
+  onConfirm: () => Promise<boolean>;
+  disabled?: boolean;
+}) {
+  const [state, setState] = createSignal<"idle" | "armed" | "busy" | "done">(
+    "idle",
+  );
+  // No roll-in animation on first paint, only after the user has touched it
+  const [touched, setTouched] = createSignal(false);
+  let btn!: HTMLButtonElement;
+  const labels: Record<string, HTMLSpanElement> = {};
+  let timer: number | undefined;
+  const idleAfter = (ms: number) => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => setState("idle"), ms);
+  };
+  onCleanup(() => clearTimeout(timer));
+
+  // Size the pill to the visible label so the width can glide between states
+  createEffect(() => {
+    const el = labels[state()];
+    if (el) btn.style.width = `${el.offsetWidth + 32}px`;
+  });
+
+  async function click() {
+    setTouched(true);
+    if (state() === "idle") {
+      setState("armed");
+      idleAfter(ARM_MS);
+    } else if (state() === "armed") {
+      clearTimeout(timer);
+      setState("busy");
+      const ok = await props.onConfirm();
+      setState(ok ? "done" : "idle");
+      if (ok) idleAfter(DONE_MS);
+    }
+  }
+
+  const label = (key: string, text: string) => (
+    <span
+      ref={(el) => (labels[key] = el)}
+      class="confirm-label"
+      data-on={state() === key ? "" : undefined}
+      aria-hidden={state() !== key}
+    >
+      {text}
+    </span>
+  );
+
+  return (
+    <button
+      ref={btn}
+      type="button"
+      onClick={click}
+      onKeyDown={(e) =>
+        e.key === "Escape" && state() === "armed" && setState("idle")
+      }
+      onBlur={() => state() === "armed" && setState("idle")}
+      disabled={props.disabled && state() === "idle"}
+      aria-live="polite"
+      data-state={state()}
+      data-touched={touched() ? "" : undefined}
+      style={{ "--arm-ms": `${ARM_MS}ms` }}
+      class="confirm-btn shrink-0 h-9 rounded-full text-sm font-semibold bg-[var(--color-surface-3)] text-[var(--color-text)] hover:bg-[var(--color-border)] disabled:opacity-40 disabled:cursor-not-allowed"
+    >
+      {label("idle", "Run")}
+      {label("armed", "Are you sure?")}
+      {label("busy", "Starting…")}
+      <span
+        ref={(el) => (labels.done = el)}
+        class="confirm-label"
+        data-on={state() === "done" ? "" : undefined}
+        aria-hidden={state() !== "done"}
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          role="img"
+          aria-label="Started"
+        >
+          <path
+            class="confirm-check"
+            pathLength="1"
+            d="M5 12.5l4.5 4.5L19 7.5"
+          />
+        </svg>
       </span>
     </button>
   );

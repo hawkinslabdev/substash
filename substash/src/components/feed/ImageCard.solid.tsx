@@ -199,6 +199,7 @@ export default function ImageCard(props: Props) {
                   src={url()}
                   alt={image().title || "Photo"}
                   class="absolute inset-0 w-full h-full object-contain z-10"
+                  data-reveal
                   loading="lazy"
                   decoding="async"
                 />

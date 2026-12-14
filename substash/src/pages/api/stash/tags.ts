@@ -14,7 +14,7 @@ export const GET: APIRoute = async ({ request }) => {
   const per_page = parseInt(url.searchParams.get("per_page") ?? "100", 10);
 
   const data = await stashRequest<FindTagsQuery>(FIND_TAGS, {
-    filter: { page, per_page, sort: "scene_count", direction: "DESC" },
+    filter: { page, per_page, sort: "scenes_count", direction: "DESC" },
   });
 
   // Filter out excluded tags

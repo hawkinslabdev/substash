@@ -4,17 +4,10 @@ import {
   type Variables,
 } from "graphql-request";
 import { STASH_URL, STASH_API_KEY, STASH_TIMEOUT_MS } from "astro:env/server";
-import http from "http";
-import https from "https";
 
 // Configurable: dev-server warmup and busy Stash instances (scans) need more
 // headroom than a fast LAN round-trip suggests.
 const TIMEOUT_MS = STASH_TIMEOUT_MS;
-
-const agent = new (STASH_URL.startsWith("https") ? https : http).Agent({
-  keepAlive: true,
-  keepAliveMsecs: 30000,
-});
 
 const headers: Record<string, string> = STASH_API_KEY
   ? { ApiKey: STASH_API_KEY }
@@ -22,17 +15,14 @@ const headers: Record<string, string> = STASH_API_KEY
 
 const client = new GraphQLClient(`${STASH_URL}/graphql`, {
   headers,
-  fetch: (url: RequestInfo | URL, options: RequestInit = {}) => {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
-    return fetch(url instanceof URL ? url.toString() : url, {
+  // Timeout signal stays live through the body read too: Stash can stall
+  // after sending headers, and clearing the timer on headers hung us for
+  // undici's 300 s body timeout.
+  fetch: (url: RequestInfo | URL, options: RequestInit = {}) =>
+    fetch(url instanceof URL ? url.toString() : url, {
       ...options,
-      // @ts-expect-error - Node.js fetch supports agent
-      agent,
-      signal: options.signal ?? controller.signal,
-    }).finally(() => clearTimeout(timeoutId));
-  },
+      signal: options.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+    }),
 });
 
 // Circuit breaker: when Stash is busy (scanning/generating) every request
@@ -63,8 +53,11 @@ function recordConnectionFailure() {
 export async function stashRequest<T>(
   query: RequestDocument,
   variables?: Variables,
+  // Background jobs (search sync) pass false: their timeouts must not make
+  // user page loads fail fast
+  { breaker = true }: { breaker?: boolean } = {},
 ): Promise<T> {
-  if (breakerIsOpen()) {
+  if (breaker && breakerIsOpen()) {
     const cooledDown = Date.now() - lastFailureAt >= BREAKER_COOLDOWN_MS;
     if (!cooledDown || probeInFlight) {
       throw new StashConnectionError(
@@ -77,11 +70,14 @@ export async function stashRequest<T>(
 
   try {
     const result = await client.request<T>(query, variables);
-    recordSuccess();
+    if (breaker) recordSuccess();
     return result;
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      recordConnectionFailure();
+    if (
+      err instanceof DOMException &&
+      (err.name === "AbortError" || err.name === "TimeoutError")
+    ) {
+      if (breaker) recordConnectionFailure();
       throw new StashConnectionError(
         `Stash request timed out after ${TIMEOUT_MS}ms`,
       );
@@ -89,7 +85,7 @@ export async function stashRequest<T>(
     // Surface the full error so it is visible in the server terminal
     if (err && typeof err === "object" && "response" in err) {
       // Stash answered (GraphQL-level error) — the connection itself is fine
-      recordSuccess();
+      if (breaker) recordSuccess();
       const gqlErr = err as {
         response?: { errors?: unknown; status?: number };
       };
@@ -102,7 +98,7 @@ export async function stashRequest<T>(
         JSON.stringify(variables, null, 2),
       );
     } else {
-      recordConnectionFailure();
+      if (breaker) recordConnectionFailure();
       console.error("[stashRequest] Network/unknown error:", err);
     }
     const cause = err instanceof Error ? err.message : String(err);

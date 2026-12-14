@@ -466,7 +466,7 @@ function FeedInner(props: Props) {
         preloadMap.delete(evicted);
       }
       const link = Object.assign(document.createElement("link"), {
-        rel: "preload",
+        rel: "prefetch", // offscreen items: preload warns when unused within seconds
         as: "image",
         href: url,
       });

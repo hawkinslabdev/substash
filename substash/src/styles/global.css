@@ -643,6 +643,127 @@
   padding-bottom: 12px;
 }
 
+/* Blur-up reveal (img[data-reveal], loaded flag set in PageShell): Stash serves
+   no low-res variant, so the full image resolves from blur instead of popping */
+img[data-reveal] {
+  transition:
+    opacity 260ms ease-out,
+    filter 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+img[data-reveal]:not([data-loaded]) {
+  opacity: 0;
+  filter: blur(14px);
+}
+/* Placeholder phase: the tiny image is visible, blurred, until the full one lands */
+img[data-reveal][data-placeholder]:not([data-loaded]) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  img[data-reveal] {
+    transition: opacity 200ms ease-out;
+    filter: none !important;
+  }
+}
+
+/* Settings task buttons: Run, then "Are you sure?", then a drawn check */
+.confirm-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  white-space: nowrap;
+  transition:
+    width 280ms var(--ease-out-quart),
+    color 200ms ease-out,
+    background-color 200ms ease-out;
+}
+.confirm-btn[data-state="armed"],
+.confirm-btn[data-state="busy"],
+.confirm-btn[data-state="done"] {
+  color: var(--color-accent);
+}
+.confirm-btn[data-state="done"] {
+  background-color: color-mix(
+    in srgb,
+    var(--color-accent) 16%,
+    var(--color-surface-3)
+  );
+}
+/* Auto-cancel window: the tint drains away, then the button disarms */
+.confirm-btn[data-state="armed"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  transform-origin: right;
+  animation: confirm-drain var(--arm-ms) linear forwards;
+}
+@keyframes confirm-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+.confirm-label {
+  grid-area: 1 / 1;
+  display: flex;
+  opacity: 0;
+  transform: translateY(-80%);
+  filter: blur(3px);
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in,
+    filter 140ms ease-in;
+}
+.confirm-label[data-on] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+.confirm-btn[data-touched] .confirm-label[data-on] {
+  animation: confirm-roll-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes confirm-roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(80%);
+    filter: blur(3px);
+  }
+}
+.confirm-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.confirm-btn[data-state="done"] .confirm-check {
+  animation: confirm-draw 360ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+}
+@keyframes confirm-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confirm-btn {
+    transition:
+      color 200ms ease-out,
+      background-color 200ms ease-out;
+  }
+  .confirm-btn[data-state="armed"]::before {
+    animation: none;
+  }
+  .confirm-label,
+  .confirm-btn[data-touched] .confirm-label[data-on] {
+    transform: none;
+    filter: none;
+    animation: none;
+  }
+  .confirm-btn[data-state="done"] .confirm-check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Desktop layout: persistent header + collapsible sidebar */
 @media (min-width: 1024px) {
   body {

@@ -106,4 +106,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`[substash] http://${HOST}:${PORT}`);
+  // Astro loads middleware on the first request, and middleware schedules the
+  // search index sync: poke it now so indexing starts at boot, not on first visit
+  fetch(`http://127.0.0.1:${PORT}/api/search/sync-status`).catch(() => {});
 });

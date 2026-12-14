@@ -9,6 +9,8 @@ interface Props {
 }
 
 const { src, alt, class: cls = "", style, width, height } = Astro.props;
+// Proxied images start as a 24px blurred stand-in; PageShell swaps in the full one
+const tiny = src?.startsWith("/api/stash/image?") ? `${src}&w=24` : null;
 
 const w = width ?? 400;
 const h = height ?? 225;
@@ -17,13 +19,16 @@ const fallback = `data:image/svg+xml,${encodeURIComponent(fallbackSvg)}`;
 ---
 
 <img
-  src={src ?? fallback}
+  src={tiny ?? src ?? fallback}
+  data-full={tiny ? src : undefined}
+  data-placeholder={tiny ? "" : undefined}
   alt={alt}
   width={width}
   height={height}
   loading="lazy"
   decoding="async"
   data-fallback={fallback}
+  data-reveal
   class:list={["object-cover bg-[var(--color-surface-3)]", cls]}
   style={style}
 />

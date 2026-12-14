@@ -5,3 +5,11 @@ export function proxyImage(url: string | null | undefined): string | null {
   if (url.startsWith("/api/stash/image?")) return url;
   return `/api/stash/image?url=${encodeURIComponent(url)}`;
 }
+
+/** Tiny blurred stand-in for a proxied image, shown until the full one loads. */
+export function placeholderImage(
+  url: string | null | undefined,
+): string | null {
+  const src = proxyImage(url);
+  return src ? `${src}&w=24` : null;
+}

@@ -215,9 +215,12 @@ function EntityCard(props: { entity: EntityResult }) {
           }
         >
           <img
-            src={thumb!}
+            src={`${thumb}&w=24`}
+            data-full={thumb}
+            data-placeholder
             alt={entity.name}
             class="w-full h-full object-cover"
+            data-reveal
             loading="lazy"
           />
         </Show>
@@ -308,11 +311,14 @@ function CommentCard(props: { hit: CommentHit }) {
         }
       >
         <img
-          src={thumb!}
+          src={`${thumb}&w=24`}
+          data-full={thumb}
+          data-placeholder
           alt=""
           width="48"
           height="48"
           class="w-12 h-12 rounded-inner object-cover shrink-0 bg-[var(--color-surface-3)] mt-0.5"
+          data-reveal
           loading="lazy"
         />
       </Show>
@@ -1023,10 +1029,13 @@ function SearchResultsInner(props: Props) {
                         <span class="flex items-center justify-center w-16 h-16 rounded-full overflow-hidden bg-[var(--color-surface-3)] border border-[var(--color-border)] text-base font-semibold text-[var(--color-text-muted)] group-hover:border-[var(--color-accent)] transition-colors">
                           <Show when={p.image_path} fallback={p.name.charAt(0)}>
                             <img
-                              src={proxyImage(p.image_path)!}
+                              src={`${proxyImage(p.image_path)}&w=24`}
+                              data-full={proxyImage(p.image_path)}
+                              data-placeholder
                               alt=""
                               loading="lazy"
                               decoding="async"
+                              data-reveal
                               class="w-full h-full object-cover"
                             />
                           </Show>

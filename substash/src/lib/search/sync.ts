@@ -21,7 +21,9 @@ import { eq } from "drizzle-orm";
 
 const SYNC_PAGE_SIZE = 100;
 const STALE_MS = 6 * 60 * 60 * 1000; // 6 hours
-const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
+// Check often, sync only when stale: a run that failed (Stash down at boot)
+// retries within minutes instead of waiting out the full 6 hours
+const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 
 const SETTING_LAST_SYNCED = "search_last_synced";
 const SETTING_TOTAL_INDEXED = "search_total_indexed";
@@ -119,6 +121,9 @@ const bulkInsertEntities = rawDb.transaction((rows: EntityRow[]) => {
   for (const row of rows) insertEntity.run(row);
 });
 
+const syncRequest = <T>(query: string, variables: Record<string, unknown>) =>
+  stashRequest<T>(query, variables, { breaker: false });
+
 // ── Sync logic ────────────────────────────────────────────────────────────────
 
 async function syncMedia(): Promise<number> {
@@ -131,14 +136,14 @@ async function syncMedia(): Promise<number> {
     const [scenesData, imagesData]: [FindScenesQuery, FindImagesQuery] =
       await Promise.all([
         hasMoreScenes
-          ? stashRequest<FindScenesQuery>(FIND_SCENES, {
+          ? syncRequest<FindScenesQuery>(FIND_SCENES, {
               filter: { page, per_page: SYNC_PAGE_SIZE, sort: "id" },
-            }).catch(() => ({ findScenes: { count: 0, scenes: [] } }))
+            })
           : Promise.resolve({ findScenes: { count: 0, scenes: [] } }),
         hasMoreImages
-          ? stashRequest<FindImagesQuery>(FIND_IMAGES, {
+          ? syncRequest<FindImagesQuery>(FIND_IMAGES, {
               filter: { page, per_page: SYNC_PAGE_SIZE, sort: "id" },
-            }).catch(() => ({ findImages: { count: 0, images: [] } }))
+            })
           : Promise.resolve({ findImages: { count: 0, images: [] } }),
       ]);
 
@@ -204,7 +209,7 @@ async function syncEntities(): Promise<void> {
   page = 1;
   hasMore = true;
   while (hasMore) {
-    const data = await stashRequest<FindTagsQuery>(FIND_TAGS, {
+    const data = await syncRequest<FindTagsQuery>(FIND_TAGS, {
       filter: { page, per_page: SYNC_PAGE_SIZE, sort: "name" },
     }).catch(() => ({ findTags: { count: 0, tags: [] } }));
     const rows: EntityRow[] = data.findTags.tags.map((t) => ({
@@ -223,7 +228,7 @@ async function syncEntities(): Promise<void> {
   page = 1;
   hasMore = true;
   while (hasMore) {
-    const data = await stashRequest<FindPerformersQuery>(FIND_PERFORMERS, {
+    const data = await syncRequest<FindPerformersQuery>(FIND_PERFORMERS, {
       filter: { page, per_page: SYNC_PAGE_SIZE, sort: "name" },
     }).catch(() => ({ findPerformers: { count: 0, performers: [] } }));
     const rows: EntityRow[] = data.findPerformers.performers.map((p) => ({
@@ -242,7 +247,7 @@ async function syncEntities(): Promise<void> {
   page = 1;
   hasMore = true;
   while (hasMore) {
-    const data = await stashRequest<FindStudiosQuery>(FIND_STUDIOS, {
+    const data = await syncRequest<FindStudiosQuery>(FIND_STUDIOS, {
       filter: { page, per_page: SYNC_PAGE_SIZE, sort: "name" },
     }).catch(() => ({ findStudios: { count: 0, studios: [] } }));
     const rows: EntityRow[] = data.findStudios.studios.map((s) => ({
@@ -278,7 +283,6 @@ export async function runSync(): Promise<void> {
 
 export function triggerBackgroundSync(): void {
   if (_syncPromise) return;
-  if (getSetting(SETTING_IN_PROGRESS) === "1") return;
   _syncPromise = runSync()
     .catch((err) => console.error("[search sync] failed:", err))
     .finally(() => {
@@ -295,6 +299,9 @@ const g = globalThis as typeof globalThis & {
 export function scheduleSearchSync(): void {
   if (g.__substash_sync_scheduled) return;
   g.__substash_sync_scheduled = true;
+  // A run killed mid-sync (restart, crash) leaves the persisted flag at "1",
+  // which kept the UI on "Building search index…" and blocked every later run
+  setSetting(SETTING_IN_PROGRESS, "0");
 
   // Immediate sync on startup when index is missing or stale
   if (isIndexEmpty() || isIndexStale()) {

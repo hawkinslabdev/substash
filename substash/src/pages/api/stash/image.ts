@@ -1,5 +1,7 @@
 import type { APIRoute } from "astro";
 import { STASH_URL, STASH_API_KEY, DEMO_MODE } from "astro:env/server";
+import { clampRange } from "@/lib/utils/range";
+import sharp from "sharp";
 
 const SERVER_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 const FETCH_TIMEOUT = 10_000;
@@ -43,8 +45,15 @@ function cacheHeaders(contentType: string, etag: string | null): HeadersInit {
 }
 
 export const GET: APIRoute = async ({ request }) => {
-  const imageUrl = new URL(request.url).searchParams.get("url");
+  const params = new URL(request.url).searchParams;
+  const imageUrl = params.get("url");
   if (!imageUrl) return new Response("Bad Request", { status: 400 });
+  // Optional resize width; a fixed set so callers can't make us burn CPU on
+  // arbitrary sizes or fill the cache with variants
+  const width = params.has("w") ? Number(params.get("w")) : null;
+  if (width !== null && ![24, 96, 192, 384].includes(width))
+    return new Response("Bad Request", { status: 400 });
+  const cacheKey = width ? `${imageUrl}#w${width}` : imageUrl;
 
   let parsed: URL;
   try {
@@ -69,7 +78,7 @@ export const GET: APIRoute = async ({ request }) => {
   // iOS Safari requires HTTP 206 + Accept-Ranges for any video playback.
   const rangeHeader = request.headers.get("Range");
   if (rangeHeader) {
-    const headers: Record<string, string> = { Range: rangeHeader };
+    const headers: Record<string, string> = { Range: clampRange(rangeHeader)! };
     if (STASH_API_KEY) headers["ApiKey"] = STASH_API_KEY;
     try {
       const controller = new AbortController();
@@ -98,7 +107,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const clientEtag = request.headers.get("If-None-Match");
 
-  const cached = imageCache.get(imageUrl);
+  const cached = imageCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < SERVER_CACHE_TTL) {
     if (clientEtag && cached.etag && clientEtag === cached.etag) {
       return new Response(null, {
@@ -113,8 +122,9 @@ export const GET: APIRoute = async ({ request }) => {
 
   const upstreamHeaders: Record<string, string> = {};
   if (STASH_API_KEY) upstreamHeaders["ApiKey"] = STASH_API_KEY;
-  // Forward the client's ETag so Stash can 304 us if the image hasn't changed
-  if (clientEtag) upstreamHeaders["If-None-Match"] = clientEtag;
+  // Forward the client's ETag so Stash can 304 us if the image hasn't changed.
+  // A resized variant's ETag is ours, not Stash's, so it can't be forwarded.
+  if (clientEtag && !width) upstreamHeaders["If-None-Match"] = clientEtag;
 
   try {
     const controller = new AbortController();
@@ -142,9 +152,9 @@ export const GET: APIRoute = async ({ request }) => {
 
     if (!upstream.ok) return new Response("Not Found", { status: 404 });
 
-    const contentType = upstream.headers.get("content-type") ?? "image/jpeg";
-    const etag = upstream.headers.get("etag");
-    const body = await upstream.arrayBuffer();
+    let contentType = upstream.headers.get("content-type") ?? "image/jpeg";
+    let etag = upstream.headers.get("etag");
+    let body = await upstream.arrayBuffer();
 
     // Scenes without a generated screenshot get a Font Awesome play-icon SVG from
     // Stash. Blurred as a card backdrop it reads as a giant play glyph, so swap it
@@ -156,8 +166,23 @@ export const GET: APIRoute = async ({ request }) => {
       });
     }
 
+    if (width) {
+      const resized = await sharp(Buffer.from(body))
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: width <= 24 ? 40 : 75 })
+        .toBuffer();
+      body = resized.buffer.slice(
+        resized.byteOffset,
+        resized.byteOffset + resized.byteLength,
+      ) as ArrayBuffer;
+      contentType = "image/webp";
+      etag = etag
+        ? `W/"${etag.replace(/^W\//, "").replaceAll('"', "")}-w${width}"`
+        : null;
+    }
+
     evict();
-    imageCache.set(imageUrl, {
+    imageCache.set(cacheKey, {
       data: body,
       contentType,
       etag,

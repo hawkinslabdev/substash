@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
-import { STASH_URL, STASH_API_KEY } from "astro:env/server";
+import { STASH_URL, STASH_API_KEY, STASH_TIMEOUT_MS } from "astro:env/server";
+import { clampRange } from "@/lib/utils/range";
 
 const PASSTHROUGH = [
   "Content-Type",
@@ -16,16 +17,25 @@ export const GET: APIRoute = async ({ params, request }) => {
   const upstreamHeaders: Record<string, string> = {};
   if (STASH_API_KEY) upstreamHeaders["ApiKey"] = STASH_API_KEY;
 
-  const range = request.headers.get("Range");
+  const range = clampRange(request.headers.get("Range"));
   if (range) upstreamHeaders["Range"] = range;
 
+  // Time out only the wait for headers: a slow client may take long on the body
+  const timeout = new AbortController();
+  const tid = setTimeout(() => timeout.abort(), STASH_TIMEOUT_MS);
   let upstream: Response;
   try {
     upstream = await fetch(`${STASH_URL}/scene/${id}/stream`, {
       headers: upstreamHeaders,
+      // Client gone (scrolled past, seeked) drops the upstream request too
+      signal: AbortSignal.any([request.signal, timeout.signal]),
     });
   } catch {
-    return new Response("Upstream unavailable", { status: 502 });
+    return timeout.signal.aborted
+      ? new Response("Upstream timeout", { status: 504 })
+      : new Response("Upstream unavailable", { status: 502 });
+  } finally {
+    clearTimeout(tid);
   }
 
   const headers = new Headers();

@@ -1,4 +1,6 @@
 ---
+import DensityToggle from "@/components/ui/DensityToggle.astro";
+
 interface SortOption {
   key: string;
   label: string;
@@ -38,19 +40,7 @@ const currentLabel = sorts.find((s) => s.key === sort)?.label ?? sort;
         {s.label}
       </a>
     ))}
-    <button
-      type="button"
-      data-density-toggle
-      aria-pressed="false"
-      aria-label="Compact view"
-      title="Compact view"
-      class="density-toggle ml-auto shrink-0 flex items-center justify-center w-10 h-10 rounded-control text-[var(--color-text-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)] transition-colors"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="3" y="4" width="7" height="6" rx="1.5" /><path stroke-linecap="round" d="M14 6h7M14 9h4" />
-        <rect x="3" y="14" width="7" height="6" rx="1.5" /><path stroke-linecap="round" d="M14 16h7M14 19h4" />
-      </svg>
-    </button>
+    <DensityToggle class="ml-auto" />
   </nav>
 ) : (
   <div class="sort-bar flex items-center px-3 py-2 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
@@ -86,19 +76,7 @@ const currentLabel = sorts.find((s) => s.key === sort)?.label ?? sort;
         ))}
       </div>
     </details>
-    <button
-      type="button"
-      data-density-toggle
-      aria-pressed="false"
-      aria-label="Compact view"
-      title="Compact view"
-      class="density-toggle ml-auto shrink-0 flex items-center justify-center w-10 h-10 rounded-control text-[var(--color-text-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)] transition-colors"
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <rect x="3" y="4" width="7" height="6" rx="1.5" /><path stroke-linecap="round" d="M14 6h7M14 9h4" />
-        <rect x="3" y="14" width="7" height="6" rx="1.5" /><path stroke-linecap="round" d="M14 16h7M14 19h4" />
-      </svg>
-    </button>
+    <DensityToggle class="ml-auto" />
   </div>
 )}
 
@@ -111,11 +89,6 @@ const currentLabel = sorts.find((s) => s.key === sort)?.label ?? sort;
     display: none;
   }
 
-  .density-toggle[aria-pressed="true"] {
-    color: var(--color-text);
-    background: var(--color-surface-3);
-  }
-
   .scrollbar-none {
     scrollbar-width: none;
   }
@@ -125,26 +98,6 @@ const currentLabel = sorts.find((s) => s.key === sort)?.label ?? sort;
 </style>
 
 <script>
-  const DENSITY_KEY = "substash:density";
-
-  function syncDensityToggles() {
-    const compact = document.documentElement.dataset.feedDensity === "compact";
-    document.querySelectorAll("[data-density-toggle]").forEach((b) => b.setAttribute("aria-pressed", String(compact)));
-  }
-
-  document.addEventListener("click", (e) => {
-    if (!(e.target as Element).closest("[data-density-toggle]")) return;
-    const compact = document.documentElement.dataset.feedDensity !== "compact";
-    if (compact) document.documentElement.dataset.feedDensity = "compact";
-    else delete document.documentElement.dataset.feedDensity;
-    try {
-      localStorage.setItem(DENSITY_KEY, compact ? "compact" : "card");
-    } catch {}
-    syncDensityToggles();
-  });
-  document.addEventListener("astro:page-load", syncDensityToggles);
-  syncDensityToggles();
-
   document.addEventListener("click", (e) => {
     document.querySelectorAll<HTMLDetailsElement>(".sort-dropdown[open]").forEach((el) => {
       if (!el.contains(e.target as Node)) el.removeAttribute("open");
