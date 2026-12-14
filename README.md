@@ -5,7 +5,7 @@
 
 Substash is a mobile-first, single-user web application that acts as a Reddit-esque frontend that'll allow you to consume media from [Stash](https://github.com/stashapp/stash/). Perfect for your personal meme-collections or for your personal media library, offering a familiar way to browse and enjoy your saved content on the go.
 
-<img src=".github/assets/screenshot-main.png" alt="Screenshot of Substash">
+<img src=".github/assets/screenshot-main.webp" alt="Screenshot of Substash">
 
 ## Getting Started
 
