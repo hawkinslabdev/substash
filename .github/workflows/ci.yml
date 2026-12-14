@@ -4,7 +4,7 @@ on:
   pull_request:
     branches:
       - main
-  # Called by build.yml and release.yml so nothing is published untested
+  # Called by build.yml so nothing is published untested
   workflow_call:
 
 permissions:
