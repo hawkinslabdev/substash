@@ -17,35 +17,38 @@
     "prepare": "cd .. && husky substash/.husky"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.12",
+    "@astrojs/node": "^11.2.0",
     "@astrojs/solid-js": "^7.1.2",
-    "@tailwindcss/vite": "^4.3.3",
-    "@tanstack/solid-query": "^5.105.2",
-    "astro": "^7.4.5",
-    "better-sqlite3": "^13.0.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/solid-query": "^5.108.7",
+    "astro": "^7.5.1",
+    "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",
     "compression": "^1.8.2",
     "drizzle-orm": "^0.45.4",
-    "graphql": "^16.14.2",
+    "graphql": "^16.15.0",
     "graphql-request": "^7.4.0",
     "sharp": "^0.35.6",
     "solid-js": "^1.9.18",
     "solid-motionone": "^1.0.4",
-    "tailwind-merge": "^3.7.0",
-    "tailwindcss": "^4.3.3",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
     "ulid": "^3.0.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@emnapi/runtime": "^1.11.3",
-    "@graphql-codegen/cli": "^7.4.6",
-    "@graphql-codegen/typescript": "^6.1.2",
-    "@graphql-codegen/typescript-operations": "^6.2.0",
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/typescript": "^7.0.1",
+    "@graphql-codegen/typescript-operations": "^7.0.4",
     "@types/better-sqlite3": "^9.6.0",
     "drizzle-kit": "^0.31.11",
     "husky": "^9.1.7",
-    "prettier": "^3.9.10",
-    "tsx": "^4.23.15",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@astrojs/astro2tsx": "0.1.3"
   }
 }
