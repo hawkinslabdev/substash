@@ -1,6 +1,6 @@
 # <img src=".github/assets/logo.svg" style="height: 1em; vertical-align: middle;"> Substash
 
-[![License](https://img.shields.io/badge/license-AGPL%203.0-blue)](LICENSE)
+[![License](https://img.shields.io/badge/license-EUPL%201.2-003399)](LICENSE)
 [![AI Assisted](https://img.shields.io/badge/AI-Assisted-purple)](LICENSE)
 
 Substash is a mobile-first, single-user web application that acts as a Reddit-esque frontend that'll allow you to consume media from [Stash](https://github.com/stashapp/stash/). Perfect for your personal meme-collections or for your personal media library, offering a familiar way to browse and enjoy your saved content on the go.
@@ -43,7 +43,7 @@ By default, the application identifies media using tags. To ensure Reddit-style 
 
 ## License
 
-This project is licensed under the **AGPL 3.0** license. See [LICENSE](LICENSE) for details.
+This project is licensed under the **EUPL 1.2** license. See [LICENSE](LICENSE) for details.
 
 ## Contributing
 
