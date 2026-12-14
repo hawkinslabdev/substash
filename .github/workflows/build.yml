@@ -18,7 +18,7 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
 
     steps:
@@ -34,7 +34,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # `latest` belongs to releases (release.yml); main builds get `main` and `sha-`
       - name: Extract metadata (tags, labels)
         id: meta
         uses: docker/metadata-action@v6
@@ -42,7 +41,8 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=branch
-            type=sha,prefix=sha-
+            type=sha,prefix=main-
+            type=raw,value=latest
 
       - name: Resolve version
         id: version
@@ -64,3 +64,36 @@ jobs:
           platforms: linux/amd64
           build-args: |
             BUILD_VERSION=${{ steps.version.outputs.value }}
+
+      # Every push to main is a release, like mijnmotorparkeren: tag main-<sha>,
+      # with a docker-compose.yml pinned to that exact image attached
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          SHORT=${GITHUB_SHA::7}
+          # Re-running the workflow for the same commit must not fail on an existing release
+          gh release view "main-${SHORT}" >/dev/null 2>&1 && { echo "release main-${SHORT} exists"; exit 0; }
+          IMAGE="${REGISTRY}/${REPO,,}:main-${SHORT}"
+          sed -i "s|image: ghcr.io/.*substash:latest|image: ${IMAGE}|" docker-compose.yml
+          grep -q "image: ${IMAGE}" docker-compose.yml || { echo "failed to pin image in docker-compose.yml"; exit 1; }
+          cat > notes.md <<EOT
+          Image: \`${IMAGE}\` (also tagged \`latest\`)
+          Validation: ${SERVER}/${REPO}/actions/runs/${RUN_ID}
+
+          Download the attached \`docker-compose.yml\`, copy \`.env.example\` to \`.env\`, and run \`docker compose up -d\`.
+          EOT
+          # No usable previous commit on manual runs or a branch's first push
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            echo "" >> notes.md
+            echo "Changes: ${SERVER}/${REPO}/compare/${BEFORE}...${GITHUB_SHA}" >> notes.md
+          fi
+          gh release create "main-${SHORT}" \
+            --target "$GITHUB_SHA" \
+            --title "Substash ${SHORT} ($(date -u +%F))" \
+            --notes-file notes.md \
+            docker-compose.yml
