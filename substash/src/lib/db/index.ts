@@ -6,7 +6,7 @@ import { DB_PATH as DB_PATH_ENV } from "astro:env/server";
 import * as path from "path";
 import * as fs from "fs";
 
-const DB_PATH = DB_PATH_ENV ?? "./data/substash.db";
+export const DB_PATH = DB_PATH_ENV ?? "./data/substash.db";
 
 // Survives Vite HMR module invalidation: prevents double-open crash
 const g = globalThis as typeof globalThis & {

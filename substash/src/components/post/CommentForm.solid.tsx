@@ -34,9 +34,13 @@ export default function CommentForm(props: Props) {
               : undefined,
         }),
       });
-      const posted: Comment | null = res.ok ? await res.json() : null;
+      if (!res.ok) {
+        showToast("Failed to post comment.", undefined, "error");
+        return;
+      }
+      const posted: Comment = await res.json();
       showToast(props.parentId ? "Reply posted" : "Comment posted");
-      if (posted) props.onPosted?.(posted.id);
+      props.onPosted?.(posted.id);
     } finally {
       setPending(false);
     }

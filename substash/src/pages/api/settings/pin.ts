@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { db } from "@/lib/db";
 import { settings } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-import { sha256hex } from "@/lib/utils/crypto";
+import { hashPin } from "@/lib/auth/pin";
 
 const PIN_RE = /^[a-zA-Z0-9]{6}$/;
 
@@ -21,7 +21,7 @@ export const POST: APIRoute = async ({ request }) => {
       { status: 400 },
     );
   }
-  const hash = await sha256hex(body.pin);
+  const hash = await hashPin(body.pin);
   upsert("pin_hash", hash);
   upsert("pin_enabled", "true");
   return Response.json({ ok: true });

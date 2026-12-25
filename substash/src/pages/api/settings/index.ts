@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { db } from "@/lib/db";
-import { settings } from "@/lib/db/schema";
+import { settings, shareLinks } from "@/lib/db/schema";
+import { getSessionHours } from "@/lib/auth/state";
 import { eq } from "drizzle-orm";
 import { invalidateTitleExprCache } from "@/lib/settings/media-title";
 import { invalidateFeedSettingsCache } from "@/lib/settings/feed";
@@ -21,7 +22,7 @@ function upsert(key: string, value: string) {
 
 export const GET: APIRoute = () => {
   const pinEnabled = getSetting("pin_enabled") === "true";
-  const sessionHours = parseInt(getSetting("session_hours") ?? "0", 10);
+  const sessionHours = getSessionHours();
   const shareEnabled = getSetting("share_enabled") === "true";
   const mediaTitleExpr = getSetting("media_title_expr") ?? DEFAULT_TITLE_EXPR;
   const feedFallbackName = getSetting("feed_fallback_name") ?? "discover";
@@ -48,6 +49,7 @@ export const POST: APIRoute = async ({ request }) => {
   const body = await request.json().catch(() => ({}));
   if (typeof body.shareEnabled === "boolean") {
     upsert("share_enabled", body.shareEnabled ? "true" : "false");
+    if (!body.shareEnabled) db.delete(shareLinks).run();
   }
   if (typeof body.sessionHours === "number" && body.sessionHours >= 0) {
     upsert("session_hours", String(Math.floor(body.sessionHours)));

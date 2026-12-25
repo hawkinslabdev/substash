@@ -1,9 +1,11 @@
 import { defineMiddleware, sequence } from "astro:middleware";
 import { db } from "@/lib/db";
-import { settings, shareLinks } from "@/lib/db/schema";
+import { settings } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-import { validateSessionToken, SESSION_COOKIE } from "@/lib/auth/session";
-import { hmacSha256hex, timingSafeEqual, sha256hex } from "@/lib/utils/crypto";
+import { isCrossSiteWrite } from "@/lib/auth/csrf";
+import { SESSION_COOKIE } from "@/lib/auth/session";
+import { findShareLink } from "@/lib/auth/share-link";
+import { getPinHash, isValidSession } from "@/lib/auth/state";
 import { scheduleSearchSync } from "@/lib/search/sync";
 
 // Start cron-based search index sync (runs on app launch + every 6 hours).
@@ -42,23 +44,13 @@ async function isValidShareKey(
   pathname: string,
 ): Promise<boolean> {
   if (getSetting("share_enabled") !== "true") return false;
-  const row = db
-    .select()
-    .from(shareLinks)
-    .where(eq(shareLinks.token, shareKey))
-    .get();
+  const row = await findShareLink(shareKey);
   if (!row) return false;
-  const allowed =
+  return (
     pathname === row.originalPath ||
     (row.mediaType === "scene" &&
-      pathname === `/api/stash/stream/${row.stashId}`);
-  if (!allowed) return false;
-  const shareSecret = import.meta.env.SHARE_SECRET ?? "substash-default-secret";
-  const expected = await hmacSha256hex(
-    `${row.stashId}${row.mediaType}`,
-    shareSecret,
+      pathname === `/api/stash/stream/${row.stashId}`)
   );
-  return timingSafeEqual(expected, row.hmac);
 }
 
 // Cached HTML requests deleted asset hashes, and replays authed pages on BACK after logout
@@ -69,6 +61,36 @@ const noStoreHtml = defineMiddleware(async (_ctx, next) => {
   }
   return res;
 });
+
+// 'unsafe-inline' covers Astro's inline scripts, 'unsafe-eval' the title script preview in Settings
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline' https://rsms.me",
+  "font-src 'self' https://rsms.me",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+const securityHeaders = defineMiddleware(async (_ctx, next) => {
+  const res = await next();
+  // Response.redirect() has immutable headers
+  const out = new Response(res.body, res);
+  out.headers.set("Content-Security-Policy", CSP);
+  out.headers.set("X-Frame-Options", "SAMEORIGIN");
+  out.headers.set("X-Content-Type-Options", "nosniff");
+  out.headers.set("Referrer-Policy", "same-origin");
+  return out;
+});
+
+const csrfGuard = defineMiddleware(({ request }, next) =>
+  isCrossSiteWrite(request)
+    ? Response.json({ error: "Forbidden" }, { status: 403 })
+    : next(),
+);
 
 const authGate = defineMiddleware(
   async ({ request, cookies, redirect }, next) => {
@@ -89,26 +111,9 @@ const authGate = defineMiddleware(
 
     // Validate session cookie
     const token = cookies.get(SESSION_COOKIE)?.value;
-    const pinHash = getSetting("pin_hash");
-    const shareSecret =
-      import.meta.env.SHARE_SECRET ?? "substash-default-secret";
-    const pinOverride = import.meta.env.PIN_OVERRIDE;
-    const effectiveHash =
-      pinHash ?? (pinOverride ? await sha256hex(pinOverride) : null);
+    if (!(await getPinHash())) return next();
 
-    if (!effectiveHash) return next();
-
-    const sessionHours = parseInt(getSetting("session_hours") ?? "0", 10);
-
-    if (
-      !token ||
-      !(await validateSessionToken(
-        token,
-        effectiveHash,
-        shareSecret,
-        sessionHours,
-      ))
-    ) {
+    if (!token || !(await isValidSession(token))) {
       if (pathname.startsWith("/api/")) return unauth401();
       return redirect(`/auth?from=${encodeURIComponent(pathname)}`);
     }
@@ -117,4 +122,9 @@ const authGate = defineMiddleware(
   },
 );
 
-export const onRequest = sequence(noStoreHtml, authGate);
+export const onRequest = sequence(
+  securityHeaders,
+  noStoreHtml,
+  csrfGuard,
+  authGate,
+);

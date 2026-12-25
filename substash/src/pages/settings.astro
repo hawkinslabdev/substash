@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { settings } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { DEFAULT_TITLE_EXPR } from "@/lib/utils/media-title";
+import { getSessionHours } from "@/lib/auth/state";
 import { getAppName } from "@/lib/settings/app-name";
 
 function getSetting(key: string): string | null {
@@ -13,7 +14,7 @@ function getSetting(key: string): string | null {
 }
 
 const pinEnabled = getSetting("pin_enabled") === "true";
-const sessionHours = parseInt(getSetting("session_hours") ?? "0", 10);
+const sessionHours = getSessionHours();
 const shareEnabled = getSetting("share_enabled") === "true";
 const mediaTitleExpr = getSetting("media_title_expr") ?? DEFAULT_TITLE_EXPR;
 const feedFallbackName = getSetting("feed_fallback_name") ?? "discover";

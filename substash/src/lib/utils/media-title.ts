@@ -41,7 +41,7 @@ const HASH_RE = /\s+#(\S+)/;
 const BY_AUTHOR_RE = /\s*\(by\s+([^)]+)\)/i;
 const BRACKET_RE = /\s*\[[a-zA-Z0-9_-]+\]/g;
 
-const PARAM_NAMES = [
+export const PARAM_NAMES = [
   // Stash API
   "title",
   "date",
@@ -109,6 +109,8 @@ const credit    = author || null;
 const day       = date || (dateStr ? dateStr.split("T")[0] : null);
 return { title: base, performer, origin, credit, day };`;
 
+export type TitleFn = (...args: unknown[]) => unknown;
+
 /**
  * Build a callable function from a user-supplied script.
  *
@@ -118,20 +120,16 @@ return { title: base, performer, origin, credit, day };`;
  *
  * Returns null when the code cannot be compiled in either mode.
  */
-function buildFn(code: string): ((...args: unknown[]) => unknown) | null {
+function buildFn(code: string): TitleFn | null {
   try {
     // eslint-disable-next-line no-new-func
-    return new Function(...PARAM_NAMES, `return (${code})`) as (
-      ...args: unknown[]
-    ) => unknown;
+    return new Function(...PARAM_NAMES, `return (${code})`) as TitleFn;
   } catch (e) {
     if (!(e instanceof SyntaxError)) return null;
   }
   try {
     // eslint-disable-next-line no-new-func
-    return new Function(...PARAM_NAMES, code) as (
-      ...args: unknown[]
-    ) => unknown;
+    return new Function(...PARAM_NAMES, code) as TitleFn;
   } catch {
     return null;
   }
@@ -191,9 +189,10 @@ function normalizeExprResult(raw: unknown): MetadataExprResult {
 export function evalTitleExpr(
   ctx: MediaTitleContext,
   expr?: string,
+  build = buildFn,
 ): MetadataExprResult {
   const code = (expr ?? DEFAULT_TITLE_EXPR).trim();
-  const fn = buildFn(code);
+  const fn = build(code);
   const fallback: MetadataExprResult = {
     title: ctx.clean ?? ctx.title ?? ctx.filename,
     performer: null,

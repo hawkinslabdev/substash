@@ -366,9 +366,16 @@ export default function Settings(props: Props) {
     showToast("PIN removed.");
   }
 
-  function adjustHours(delta: number) {
-    const next = Math.max(0, sessionHours() + delta);
-    saveSessionHours(next);
+  // Stored as 0 for "never expires"
+  const SESSION_STEPS = [1, 8, 24, 72, 168, 720, Infinity];
+
+  function adjustHours(direction: 1 | -1) {
+    const current = sessionHours() || Infinity;
+    const next =
+      direction > 0
+        ? SESSION_STEPS.find((h) => h > current)
+        : SESSION_STEPS.findLast((h) => h < current);
+    if (next) saveSessionHours(next === Infinity ? 0 : next);
   }
 
   async function saveSessionHours(h: number) {
@@ -894,7 +901,7 @@ export default function Settings(props: Props) {
               <div class="min-w-0">
                 <p class="text-sm text-[var(--color-text)]">Session length</p>
                 <p class="text-xs text-[var(--color-text-muted)] mt-0.5">
-                  Time until automatic logout after inactivity.
+                  Time until automatic logout.
                 </p>
               </div>
               {/* Custom +/- stepper */}
@@ -916,7 +923,7 @@ export default function Settings(props: Props) {
                   </svg>
                 </button>
                 <span class="w-14 text-center text-sm font-semibold text-[var(--color-text)] border-x border-[var(--color-border)] self-stretch flex items-center justify-center">
-                  {sessionHours() === 0 ? "∞" : sessionHours()}
+                  {sessionHours() === 0 ? "∞" : `${sessionHours()}h`}
                 </span>
                 <button
                   onClick={() => adjustHours(1)}
@@ -995,7 +1002,8 @@ export default function Settings(props: Props) {
               </Show>
               <Show when={shareEnabled()}>
                 <p class="text-xs text-[var(--color-text-muted)] mt-0.5">
-                  Anyone with the link can access this item without a PIN.
+                  Anyone with the link can access this item without a PIN for 30
+                  days. Turning this off deletes all existing links.
                 </p>
               </Show>
             </div>

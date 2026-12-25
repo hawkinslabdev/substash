@@ -248,6 +248,15 @@ const from = Astro.url.searchParams.get("from") ?? "/";
       const pad = document.getElementById('pad');
       const err = document.getElementById('error');
 
+      // Blocks javascript: URLs and redirects to other sites
+      function safeTarget() {
+        try {
+          const url = new URL(from, location.origin);
+          if (url.origin === location.origin) return url.href;
+        } catch {}
+        return '/';
+      }
+
       let pin = '';
       let busy = false;
 
@@ -318,7 +327,7 @@ const from = Astro.url.searchParams.get("from") ?? "/";
           }
           // Confirm before leaving — an instant redirect reads as a glitch
           dotRow.classList.add('ok');
-          setTimeout(() => { window.location.href = from; }, 380);
+          setTimeout(() => { window.location.href = safeTarget(); }, 380);
         } catch {
           fail('Network error. Try again.');
           busy = false;

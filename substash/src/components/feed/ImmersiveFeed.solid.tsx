@@ -13,7 +13,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/solid-query";
 import { navigate } from "astro:transitions/client";
-import VideoPlayer from "./VideoPlayer.solid";
+import VideoPlayer, { releaseVideo } from "./VideoPlayer.solid";
 import MediaActionRail from "./MediaActionRail.solid";
 import { fetchPage, type PageResult } from "./Feed.solid";
 import { anySheetOpen } from "@/components/post/CommentSheet.solid";
@@ -179,10 +179,11 @@ function ImmersiveItem(props: {
             when={isScene()}
             fallback={
               <video
+                ref={(el) => onCleanup(() => releaseVideo(el))}
                 src={src()}
                 poster={poster() ?? undefined}
                 class="relative z-10 w-full h-full object-contain"
-                preload="metadata"
+                preload="auto"
                 autoplay
                 loop
                 muted

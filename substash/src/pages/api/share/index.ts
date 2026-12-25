@@ -1,7 +1,9 @@
 import type { APIRoute } from "astro";
 import { db } from "@/lib/db";
 import { settings, shareLinks } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
+import { SHARE_SECRET } from "@/lib/auth/secret";
+import { shareLinkCutoff } from "@/lib/auth/share-link";
 import { hmacSha256hex, generateToken } from "@/lib/utils/crypto";
 
 const PATH_RE = /^\/(scenes|images)\/[^/]+$/;
@@ -31,8 +33,7 @@ export const POST: APIRoute = async ({ request }) => {
     return Response.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const shareSecret = import.meta.env.SHARE_SECRET ?? "substash-default-secret";
-  const hmac = await hmacSha256hex(`${stashId}${mediaType}`, shareSecret);
+  const hmac = await hmacSha256hex(`${stashId}${mediaType}`, SHARE_SECRET);
 
   let token = generateToken(10);
   for (let i = 0; i < 3; i++) {
@@ -45,6 +46,9 @@ export const POST: APIRoute = async ({ request }) => {
     token = generateToken(10);
   }
 
+  db.delete(shareLinks)
+    .where(lt(shareLinks.createdAt, shareLinkCutoff()))
+    .run();
   db.insert(shareLinks)
     .values({
       token,

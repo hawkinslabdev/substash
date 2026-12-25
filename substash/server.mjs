@@ -55,6 +55,7 @@ async function tryStatic(req, res) {
       "Content-Type": MIME.get(ext) ?? "application/octet-stream",
       "Cache-Control": cacheControl(file),
       "Accept-Ranges": "bytes",
+      "X-Content-Type-Options": "nosniff",
     };
     // iOS Safari only plays video served with byte ranges
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");

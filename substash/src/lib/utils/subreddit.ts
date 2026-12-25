@@ -4,6 +4,7 @@ import {
   parseRichTitle,
   type MediaTitleContext,
 } from "./media-title";
+import { buildSandboxedFn } from "./title-sandbox";
 
 export { formatOriginDisplay };
 import { getTitleExpr } from "@/lib/settings/media-title";
@@ -77,7 +78,11 @@ export function resolveTitle(
     clean: parsed?.clean ?? null,
   };
 
-  const result = evalTitleExpr(ctx, opts?.expr ?? getTitleExpr());
+  const result = evalTitleExpr(
+    ctx,
+    opts?.expr ?? getTitleExpr(),
+    buildSandboxedFn,
+  );
   const { fallbackName, showPrefix } = getFeedSettings();
   const fallbackDisplay = showPrefix ? `r/${fallbackName}` : fallbackName;
 

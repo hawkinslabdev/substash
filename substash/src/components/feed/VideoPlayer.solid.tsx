@@ -9,8 +9,15 @@ interface Props {
   onPlay?: () => void;
   /** Mute button corner, immersive mode uses top-right to clear the title overlay */
   mutePos?: "bottom-left" | "top-right";
-  /** Buffer metadata immediately (immersive neighbors), instead of on intersect */
+  /** Buffer video immediately (immersive neighbors), instead of on intersect */
   warm?: boolean;
+}
+
+/** A removed <video> keeps its connection open; six of those block every later request */
+export function releaseVideo(el: HTMLVideoElement) {
+  el.pause();
+  el.removeAttribute("src");
+  el.load();
 }
 
 export default function VideoPlayer(props: Props) {
@@ -26,8 +33,8 @@ export default function VideoPlayer(props: Props) {
   // A scene with no poster at all needs the stand-in too, not just one whose
   // poster resolves to the proxy's transparent pixel
   const [posterOk, setPosterOk] = createSignal(!!props.poster);
-  const [preload, setPreload] = createSignal<"none" | "metadata">(
-    props.warm ? "metadata" : "none",
+  const [preload, setPreload] = createSignal<"none" | "metadata" | "auto">(
+    props.warm ? "auto" : "none",
   );
   // Scenes with no generated screenshot get a transparent pixel from the image
   // proxy, so the card's blurred backdrop is empty and portrait video sits in
@@ -88,7 +95,7 @@ export default function VideoPlayer(props: Props) {
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry.isIntersecting) setPreload("metadata");
+        if (entry.isIntersecting && !props.warm) setPreload("metadata");
         if (entry.intersectionRatio >= 0.5) {
           videoEl!
             .play()
@@ -136,6 +143,7 @@ export default function VideoPlayer(props: Props) {
     document.addEventListener("astro:before-preparation", stopOnNavigate);
 
     onCleanup(() => {
+      releaseVideo(videoEl!);
       observer.disconnect();
       sizer.disconnect();
       document.removeEventListener("astro:before-preparation", stopOnNavigate);

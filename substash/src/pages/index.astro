@@ -113,11 +113,12 @@ if (DEMO_MODE) {
   };
   demoSeed = demo.seed;
 } else {
-  const cacheKey = `feed:${sort}${seed !== undefined ? `:${seed}` : ''}`;
-  syncResult = cacheGet<FeedResult>(cacheKey);
+  const cacheKey = `feed:${sort}`;
+  // Every random visit has its own seed, so caching those only fills memory
+  syncResult = sort === "random" ? null : cacheGet<FeedResult>(cacheKey);
   if (!syncResult) {
     dataPromise = fetchFeed().then((result) => {
-      cacheSet(cacheKey, result);
+      if (sort !== "random") cacheSet(cacheKey, result);
       return result;
     });
   }

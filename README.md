@@ -33,7 +33,9 @@ services:
 Make sure the `./data` directory has correct permissions: `mkdir -p ./data && sudo chown 1000:1000 ./data`. Once the application is running, the interface is available (by default) from `http://localhost:9456`.
 
 **Access Control** <br>
-After setting up your instance, you can secure the web application from the `/settings` page by setting a 6-character pin.
+After setting up your instance, you can secure the web application from the `/settings` page by setting a 6-character PIN. Three wrong attempts block the IP address for 15–30 minutes. Thirty wrong attempts across all addresses block every new login for that time.
+
+Set `TRUSTED_PROXY_HOPS` to the number of reverse proxies in front of Substash (default `0`) to apply blocks per visitor, or just `0` if you do not use a proxy.
 
 **Filtering Media Content** <br>
 Use the `STASH_TAGS_EXCLUDED` and `STASH_TAGS_INCLUDED` environment variables to manage media content. Note that inclusion tags will override exclusion tags if you've configured both.

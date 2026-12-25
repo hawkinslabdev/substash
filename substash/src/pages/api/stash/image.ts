@@ -3,6 +3,12 @@ import { STASH_URL, STASH_API_KEY, DEMO_MODE } from "astro:env/server";
 import { clampRange } from "@/lib/utils/range";
 import sharp from "sharp";
 
+// The demo feed lives on memegen, everything else on Stash
+const ALLOWED_ORIGIN = new URL(
+  DEMO_MODE ? "https://api.memegen.link" : STASH_URL,
+).origin;
+const API_KEY = DEMO_MODE ? undefined : STASH_API_KEY;
+
 const SERVER_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 const FETCH_TIMEOUT = 10_000;
 const MAX_CACHE_ENTRIES = 2000;
@@ -63,15 +69,8 @@ export const GET: APIRoute = async ({ request }) => {
   }
 
   // SSRF guard; only proxy requests to the configured Stash host
-  if (!DEMO_MODE) {
-    const stashBase = new URL(STASH_URL);
-    if (
-      parsed.hostname !== stashBase.hostname ||
-      parsed.port !== stashBase.port ||
-      parsed.protocol !== stashBase.protocol
-    ) {
-      return new Response("Forbidden", { status: 403 });
-    }
+  if (parsed.origin !== ALLOWED_ORIGIN) {
+    return new Response("Forbidden", { status: 403 });
   }
 
   // Range requests (video streaming) bypass cache and proxy directly.
@@ -79,7 +78,7 @@ export const GET: APIRoute = async ({ request }) => {
   const rangeHeader = request.headers.get("Range");
   if (rangeHeader) {
     const headers: Record<string, string> = { Range: clampRange(rangeHeader)! };
-    if (STASH_API_KEY) headers["ApiKey"] = STASH_API_KEY;
+    if (API_KEY) headers["ApiKey"] = API_KEY;
     try {
       const controller = new AbortController();
       const tid = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
@@ -121,7 +120,7 @@ export const GET: APIRoute = async ({ request }) => {
   }
 
   const upstreamHeaders: Record<string, string> = {};
-  if (STASH_API_KEY) upstreamHeaders["ApiKey"] = STASH_API_KEY;
+  if (API_KEY) upstreamHeaders["ApiKey"] = API_KEY;
   // Forward the client's ETag so Stash can 304 us if the image hasn't changed.
   // A resized variant's ETag is ours, not Stash's, so it can't be forwarded.
   if (clientEtag && !width) upstreamHeaders["If-None-Match"] = clientEtag;

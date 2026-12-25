@@ -28,6 +28,7 @@ export async function validateSessionToken(
   pinHash: string,
   shareSecret: string,
   sessionHours?: number,
+  validFrom = 0,
 ): Promise<boolean> {
   const parts = token.split(".");
   if (parts.length !== 4) return false;
@@ -43,6 +44,7 @@ export async function validateSessionToken(
   const expiresAt = parseInt(expiryStr, 10);
   const now = Date.now();
 
+  if (createdAt <= validFrom) return false;
   if (expiresAt !== 0 && now > expiresAt) return false;
 
   if (sessionHours && sessionHours > 0) {

@@ -5,7 +5,9 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   output: "server",
-  adapter: node({ mode: "middleware" }),
+  adapter: node({ mode: "middleware", bodySizeLimit: 1024 * 1024 }),
+  // Replaced by csrfGuard in src/middleware.ts; this one rejects same-origin writes over plain HTTP on a LAN
+  security: { checkOrigin: false },
   prefetch: { defaultStrategy: "hover" },
   logger: { entrypoint: new URL("./src/lib/logger.mjs", import.meta.url) },
   integrations: [solidJs()],
@@ -32,6 +34,13 @@ export default defineConfig({
         access: "secret",
         optional: true,
         default: 8000,
+      }),
+      TRUSTED_PROXY_HOPS: envField.number({
+        context: "server",
+        access: "secret",
+        int: true,
+        min: 0,
+        default: 0,
       }),
       DB_PATH: envField.string({
         context: "server",

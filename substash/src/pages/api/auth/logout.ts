@@ -1,7 +1,20 @@
 import type { APIRoute } from "astro";
+import { db } from "@/lib/db";
+import { settings } from "@/lib/db/schema";
 import { SESSION_COOKIE } from "@/lib/auth/session";
+import { isValidSession } from "@/lib/auth/state";
 
-export const POST: APIRoute = ({ request }) => {
+export const POST: APIRoute = async ({ request, cookies: jar }) => {
+  // Ends every session, so a copied cookie dies too. Only a logged-in user may do that.
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token && (await isValidSession(token))) {
+    const value = String(Date.now());
+    db.insert(settings)
+      .values({ key: "sessions_valid_from", value })
+      .onConflictDoUpdate({ target: settings.key, set: { value } })
+      .run();
+  }
+
   const proto = request.headers.get("x-forwarded-proto") ?? "";
   const url = new URL(request.url);
   const isHttps =
